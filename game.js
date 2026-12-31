@@ -58,7 +58,7 @@
     if (e.type === 'gun') { if (!net) horn(1.4); if (!sim.boats.some(b => b.ocs)) say('Start! Temiz çıkış', 'good'); return; }
     if (e.type === 'count') { if (e.data >= 30) { horn(.5); say(e.data >= 60 ? e.data / 60 + ' dakika' : e.data + ' saniye', '', 1.6); } else tone(e.data === 1 ? 880 : 620, .12, .12, 'sine'); return; }
     if (e.type === 'ocs') { whistle(1.1, .16); if (me) say(sim.me.round ? 'Fodepar! Hattın ucundan dolanıp tekrar çık' : 'Fodepar! Hattın altına dön ve tekrar çık', 'bad', 6); else if (cfg.watch || !sim.me.ocs) say('Fodepar: ' + sim.boats.filter(b => b.ocs).map(b => b.name).join(', '), '', 4); return; }
-    if (cfg.watch) { if (e.type === 'finish') { if (e.b.done === 1) horn(.9); say(`${e.b.name} ${e.b.done}. bitirdi`); if (sim.finished === sim.boats.length) setTimeout(results, 1400); } return; }
+    if (cfg.watch) { if (e.type === 'finish') { if (e.b.done === 1) horn(.9); say(`${e.b.name} ${e.b.done}. bitirdi`); if (sim.finished >= sim.fleet) setTimeout(results, 1400); } return; }
     if (e.type === 'foul' && !me && e.data.other === sim.me) return say(`${e.b.name} ceza aldı: kural ${e.data.why}`, 'good');
     if (!me) return; if (e.type === 'foul' || e.type === 'touch') penT = clock + Yelken.PEN;
     const S = {
@@ -105,8 +105,8 @@
   $('talk').onclick = e => { audio(); talk($('say').hidden); e.currentTarget.blur(); }; $('quick').onclick = e => { audio(); hail(e.currentTarget._w); e.currentTarget.blur(); };
 
   function results() {
-    if (inMenu || !(cfg.watch ? sim.finished === sim.boats.length : sim.me.done)) return;
-    sim.rank(); const tm = cfg.team && sim.teams(), all = sim.finished === sim.boats.length, NM = ['Turuncu', 'Mavi'];
+    if (inMenu || !(cfg.watch ? sim.finished >= sim.fleet : sim.me.done)) return;
+    sim.rank(); const tm = cfg.team && sim.teams(), all = sim.finished >= sim.fleet, NM = ['Turuncu', 'Mavi'];
     $('resT').hidden = !tm; if (tm) $('resT').textContent = `${NM[tm.lead]} takım ${all ? 'kazandı' : 'önde'}. Turuncu ${tm.p[0]} puan, Mavi ${tm.p[1]} puan` + (cfg.team === 2 ? ' (sonuncu tekne kimdeyse o takım kaybeder)' : ' (az puan kazanır)');
     $('again').hidden = !!cfg.watch || !!net;
     $('resH').textContent = cfg.watch ? 'Yarış bitti' : sim.me.dq ? 'Yarış dışı: ' + DQ[sim.me.dq] : sim.me.done === 1 ? 'Kazandın!' : sim.me.done + '. bitirdin';
@@ -117,7 +117,7 @@
 
   // ---- start hattına kaç saniye ----
   function startLink() {
-    const b = sim.me; if (cfg.watch || inMenu || b.done || b.leg >= 0) return view.link = null;
+    const b = sim.me; if (cfg.watch || inMenu || sim.wait || b.done || b.leg >= 0) return view.link = null;
     if (b.ocs) return view.link = { x: clamp(b.x, 1 - sim.half, sim.half - 1), c: 'early', s: null, back: true };
     const r = sim.toLine(b), left = Math.max(0, -sim.t);
     if (r.over) return view.link = { x: r.x, c: 'early', s: null, back: true };
@@ -135,10 +135,10 @@
   // ---- gösterge ----
   const sym = (e, i, name) => { if (e._t === name) return; e._t = name; e.setAttribute('aria-label', name); e.querySelector('use').setAttribute('href', '#i-' + i); };
   const tiny = () => innerWidth <= 560 || innerHeight <= 560;
-  // ıskota çubuğu: yeşil, rotaya uyan açı; beyaz çizgi, ıskotanın yeri. Yanlışsa basılacak düğme sararır
+  // ıskota çubuğu: solu boş, sağı sıkı (düğmeler gibi). Yeşil, rotaya uyan açı; beyaz çizgi, ıskotanın yeri. Yanlışsa basılacak düğme sararır
   function sheet(b, am) {
-    if (b.trim == null) return; const { SHEET: H, trimFor, autoTrim } = Yelken, w = trimFor(am), d = b.trim - w, at = v => clamp((v - H.min) / (H.max - H.min) * 100, 0, 100), [g, m] = $('trim').children, on = !b.done && am > 34 && !autoTrim(b);
-    const a = at(w - H.ok), c = at(w + H.ok); g.style.left = a + '%'; g.style.width = c - a + '%'; m.style.left = at(b.trim) + '%';
+    if (b.trim == null) return; const { SHEET: H, trimFor, autoTrim } = Yelken, w = trimFor(am), d = b.trim - w, at = v => clamp((H.max - v) / (H.max - H.min) * 100, 0, 100), [g, m] = $('trim').children, on = !b.done && am > 34 && !autoTrim(b);
+    const a = at(w + H.ok), c = at(w - H.ok); g.style.left = a + '%'; g.style.width = c - a + '%'; m.style.left = at(b.trim) + '%';
     $('pull').classList.toggle('hint', on && d > H.ok + 2); $('ease').classList.toggle('hint', on && d < -H.ok - 2);
   }
   const rows = []; let restT = 0;
@@ -149,8 +149,9 @@
     const c = $('clock');
     c.classList.toggle('hot', t < 0 && t > -10 || b.ocs || b.pen > 0 && !b.done);
     txt($('time'), t < 0 ? mmss(Math.ceil(-t)) : mmss(b.done && !b.dq ? b.time : t));
-    const L = sim.legs, li = b.leg;
-    txt($('leg'), b.dq ? 'Yarış dışı' : b.pen > 0 && !b.done ? (b.mode === 'pen' || cfg.watch || Math.abs(b.rot) > 50 ? 'Ceza: ' + Math.ceil(b.pen) + ' dönüş' : penT > clock ? 'Ceza: ' + Math.ceil(b.pen) + ' dönüş · ' + Math.ceil(penT - clock) + ' sn' : 'Ceza: yer açılınca') : b.round && t < 0 ? 'Ucundan dolan' : b.done ? (cfg.watch ? 'Bitirdi: ' : 'Bitirdin: ') + b.pos + '.' : t < 0 ? 'Starta kalan' : b.ocs ? (cfg.watch ? 'Fodepar' : 'Fodepar: geri dön') : li < 0 ? 'Hattı geç' : (L[li] === 'up' ? 'Orsa bacağı' : L[li] === 'gate' ? 'Pupa, kapıya' : 'Pupa, finişe') + (L.length > 2 ? ' · tur ' + (li < 2 ? 1 : 2) : ''));
+    const L = sim.legs, li = b.leg; if (document.body.classList.contains('wait') !== !!sim.wait) document.body.classList.toggle('wait'); $('begin').hidden = !sim.host;
+    if (sim.wait) { c.classList.remove('hot'); txt($('time'), cfg.startMin + ':00'); } const boss = sim.wait && sim.boats[sim.wait - 1];
+    txt($('leg'), sim.wait ? (sim.host ? 'Startı sen vereceksin' : boss.name + ' başlatacak') : b.dq ? 'Yarış dışı' : b.pen > 0 && !b.done ? (b.mode === 'pen' || cfg.watch || Math.abs(b.rot) > 50 ? 'Ceza: ' + Math.ceil(b.pen) + ' dönüş' : penT > clock ? 'Ceza: ' + Math.ceil(b.pen) + ' dönüş · ' + Math.ceil(penT - clock) + ' sn' : 'Ceza: yer açılınca') : b.round && t < 0 ? 'Ucundan dolan' : b.done ? (cfg.watch ? 'Bitirdi: ' : 'Bitirdin: ') + b.pos + '.' : t < 0 ? 'Starta kalan' : b.ocs ? (cfg.watch ? 'Fodepar' : 'Fodepar: geri dön') : li < 0 ? 'Hattı geç' : (L[li] === 'up' ? 'Orsa bacağı' : L[li] === 'gate' ? 'Pupa, kapıya' : 'Pupa, finişe') + (L.length > 2 ? ' · tur ' + (li < 2 ? 1 : 2) : ''));
     sym($('tack'), am < 90 ? 'tack' : 'gybe', am < 90 ? 'Tramola' : 'Kavança');
     $('vmg').classList.toggle('on', b.mode === 'vmg'); $('vmg').setAttribute('aria-pressed', b.mode === 'vmg');
     sym($('kite'), 'kite', b.spinOn ? 'Balon indir' : 'Balon bas'); $('kite').classList.toggle('on', b.spinOn); $('kite').querySelector('u').style.width = b.spin * 100 + '%';
@@ -212,7 +213,7 @@
     // şamandıra sahası (3 tekne boyu, takım yarışında 2)
     if (m.leg >= 0 && !m.done) { g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = u; g.setLineDash([3 * u, 3 * u]); for (const q of sim.marks(sim.legs[m.leg])) { g.beginPath(); g.arc(X(q.x), Y(q.y), sim.zoneR() * k, 0, 7); g.stroke(); } g.setLineDash([]); }
     const boat = (b, x, y, c, z) => { g.save(); g.translate(x, y); g.rotate(b.h * RAD); g.fillStyle = c; g.strokeStyle = '#06283d'; g.lineWidth = 1.5 * u; g.beginPath(); g.moveTo(0, -8 * z * u); g.lineTo(5 * z * u, 6 * z * u); g.lineTo(-5 * z * u, 6 * z * u); g.closePath(); g.stroke(); g.fill(); g.restore(); };
-    for (const b of sim.boats) if (b !== m) { const c = b.team === 0 ? '#ff8a55' : b.team === 1 ? '#8fb8ff' : '#e4f1f6'; if (big) { boat(b, X(b.x), Y(b.y), b.team < 0 ? b.col : c, .8); if (k / u > 2.2) label(b.name, X(b.x), Y(b.y) + 20 * u, '#fff', 13); } else dot(b.x, b.y, 2.5, c); }
+    for (const b of sim.boats) if (b !== m && !b.off) { const c = b.team === 0 ? '#ff8a55' : b.team === 1 ? '#8fb8ff' : '#e4f1f6'; if (big) { boat(b, X(b.x), Y(b.y), b.team < 0 ? b.col : c, .8); if (k / u > 2.2) label(b.name, X(b.x), Y(b.y) + 20 * u, '#fff', 13); } else dot(b.x, b.y, 2.5, c); }
     let x = X(m.x) - W / 2, y = Y(m.y) - H / 2; if (!big) { const R = Math.hypot(x, y), q = Math.min(1, (W / 2 - 9 * u) / (R || 1)); x *= q; y *= q; } boat(m, W / 2 + x, H / 2 + y, '#ffcf3f', big ? 1.2 : 1);
     // rüzgar oku: teknenin bulunduğu yerdeki yön
     g.save(); if (big) g.translate(W / 2, 30 * u); else g.translate(W / 2, H / 2); g.rotate(sim.dirAt(m.x, m.y) * RAD); const e = big ? -16 * u : -H / 2 + 3 * u, z = big ? 2 : 1; g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, e + 9 * z * 1.6 * u); g.lineTo(4.5 * z * u, e); g.lineTo(0, e + 3 * z * u); g.lineTo(-4.5 * z * u, e); g.fill(); g.restore();
@@ -277,6 +278,7 @@
     hangUp(); const me = net = Yelken.Net.connect(first, {
       init(s, c, again) { if (net !== me) return; start(c, s); if (again) say('Yeniden bağlandın, dümen sende', 'good'); },
       person(i) { view.renew(i); if (sim.boats[i].human) say(sim.boats[i].name + ' yarışa katıldı'); },
+      go() { if (net !== me) return; penT = protT = askT = 0; horn(1.1); say('Start sayımı başladı: ' + cfg.startMin + ' dakika', 'good', 4); hudT = 0; },
       weak() { say('Bağlantı zayıf, veri gecikiyor', 'bad', 2.5); },
       lost() { say('Bağlantı koptu, yeniden deneniyor', 'bad', 20); },
       fail(m) { net = null; if (!inMenu) menu('races'); game.onNote(m); },
@@ -288,7 +290,8 @@
     inMenu = false; shift(0); $('menu').hidden = true;
     load(c, made); document.body.className = cfg.watch ? 'watch' : 'race';
     $('kite').style.display = sim.B.spin ? '' : 'none';
-    say(cfg.watch ? 'İzliyorsun: ' + cfg.room : (cfg.room ? cfg.room + '. ' : '') + 'Komite botu ile pin arasından start al' + ({ I: '. I bayrağı: son dakikada hattı geçme', U: '. U bayrağı: son dakikada hattı geçen yarış dışı', B: '. Siyah bayrak: son dakikada hattı geçen yarış dışı' }[cfg.flag] || ''), '', 5); hud(); if (document.activeElement) document.activeElement.blur();
+    if (sim.wait && !cfg.watch) say(sim.host ? 'Herkes gelince "Startı başlat"a bas' : 'Start verilene kadar serbestçe dolaş', '', 6); else say(cfg.watch ? 'İzliyorsun: ' + cfg.room : (cfg.room ? cfg.room + '. ' : '') + 'Komite botu ile pin arasından start al' + ({ I: '. I bayrağı: son dakikada hattı geçme', U: '. U bayrağı: son dakikada hattı geçen yarış dışı', B: '. Siyah bayrak: son dakikada hattı geçen yarış dışı' }[cfg.flag] || ''), '', 5);
+    hud(); if (document.activeElement) document.activeElement.blur();
   }
   function menu(s) { hangUp(); inMenu = true; document.body.className = 'menu'; if (windG) windG.gain.value = washG.gain.value = 0; $('menu').hidden = false; demo(game.demoCfg()); game.onMenu(s); }
   function shift(w) { view.shift = w; view.size(); }
@@ -298,7 +301,7 @@
     const dt = Math.min(.1, (ms - prev) / 1000 || 0); prev = ms; if (!sim) return; view.pace(dt);
     if (!paused && (net || !upright())) {
       const b = sim.me; if (!cfg.watch) { b.steer = keys.r - keys.l; b.pull = keys.e - keys.i; if (net) net.input(b.steer, b.pull); }
-      if (inMenu) { view.ox = .7 + clock * .05; view.oy = .06; view.zoom = 1.25; if (b.done) sim.me = sim.order.find(q => !q.done) || b; if (sim.finished === sim.boats.length) return demo(cfg); }
+      if (inMenu) { view.ox = .7 + clock * .05; view.oy = .06; view.zoom = 1.25; if (b.done) sim.me = sim.order.find(q => !q.done) || b; if (sim.finished >= sim.fleet) return demo(cfg); }
       acc += dt; clock += dt; let n = 0;
       while (acc >= 1 / 60 && n++ < 7) { sim.step(1 / 60); acc -= 1 / 60; } if (n > 6) acc = 0;
       for (const e of sim.events) event(e); sim.events.length = 0;
@@ -329,6 +332,7 @@
     kite: () => { const m = sim.me; if (!sim.B.spin) return; if (!m.spinOn && Math.abs(m.twa) < 78) say('Balon için önce apaza aç', 'bad'); else { sim.kite(m); if (net) net.cmd('kite'); hudT = 0; } }
   };
   for (const k in act) $(k).onclick = e => { audio(); act[k](); e.currentTarget.blur(); };
+  $('begin').onclick = e => { audio(); if (net && sim.host) net.begin(); e.currentTarget.blur(); };
   const hold = (id, k) => { const e = $(id), off = () => { keys[k] = 0; e.classList.remove('on'); }; e.addEventListener('pointerdown', x => { audio(); x.preventDefault(); if (cfg.watch) { if (k === 'l' || k === 'r') follow(k === 'l' ? -1 : 1); return; } try { e.setPointerCapture(x.pointerId); } catch (_) { } keys[k] = 1; e.classList.add('on'); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) e.addEventListener(n, off); };
   hold('left', 'l'); hold('right', 'r'); hold('ease', 'e'); hold('pull', 'i');
   const map2 = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowDown: 'e', KeyS: 'e', ArrowUp: 'i', KeyW: 'i' };

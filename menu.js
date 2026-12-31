@@ -33,7 +33,7 @@
     const J = all.filter(r => left(r) > 0).sort((a, b) => a.at - b.at), W = all.filter(r => left(r) <= 0).sort((a, b) => b.at - a.at), L = tab === 'join' ? J : W;
     $('nJoin').textContent = J.length; $('nWatch').textContent = W.length;
     const state = r => tab === 'watch' ? ['İzle', 0] : r.inn >= r.max ? ['Dolu', 1] : left(r) < (online ? 6 : 15) ? ['Start alıyor', 1] : ['Katıl', 0];
-    const key = tab + L.map(r => (r.id || rooms.indexOf(r)) + state(r)[0] + r.inn).join() + !!online;
+    const key = tab + L.map(r => (r.id || rooms.indexOf(r)) + state(r)[0] + r.inn + !!r.wait).join() + !!online;
     if (key !== shown) {                       // satırları yalnızca liste değişince kur, odak kaybolmasın
       shown = key; const ul = $('rooms'); ul.textContent = '';
       if (!L.length) { const li = document.createElement('li'); li.className = 'none'; li.textContent = tab === 'join' ? 'Açık yarış yok. İlkini sen kur.' : 'Şu an süren yarış yok.'; ul.append(li); }
@@ -41,15 +41,15 @@
         const li = document.createElement('li'), s = state(r);
         li.innerHTML = pic(r.boat) + '<div class="t"><b></b><span></span></div><div class="n"><b></b><span></span></div><div class="n"><b class="clk"></b><span></span></div><button></button>';
         const [a, b] = li.querySelectorAll('.t *'), n = li.querySelectorAll('.n *'), k = li.querySelector('button');
-        a.textContent = r.name; b.textContent = `${r.host} kurdu · ${BOATS[r.boat].name} · ${PLACE[r.place][0]} · ${r.wind} knot · ${kind(r)}`;
-        n[0].textContent = r.inn + '/' + r.max; n[1].textContent = 'yelkenci'; n[3].textContent = tab === 'join' ? 'starta' : 'yarışta';
+        a.textContent = r.name; b.textContent = `${r.host} kurdu · ${BOATS[r.boat].name} · ${PLACE[r.place][0]} · ${r.wind} knot · ${kind(r)}${r.bots === 0 ? ' · botsuz' : ''}`;
+        n[0].textContent = r.inn + '/' + r.max; n[1].textContent = 'yelkenci'; n[3].textContent = r.wait ? 'bekliyor' : tab === 'join' ? 'starta' : 'yarışta';
         k.textContent = s[0]; k.disabled = !!s[1]; k.setAttribute('aria-label', s[0] + ': ' + r.name); k.onclick = () => enter(r);
         if (r.lock) { a.insertAdjacentHTML('beforeend', '<svg class="lk" viewBox="0 0 24 24" role="img" aria-label="Şifreli"><use href="#i-lock"/></svg>'); k.setAttribute('aria-label', s[0] + ': ' + r.name + ', şifreli'); }
         li._r = r; ul.append(li);
       }
     }
     if (online) L.forEach((r, i) => $('rooms').children[i]._r.at = r.at);
-    for (const li of $('rooms').children) if (li._r) li.querySelector('.clk').textContent = mmss(Math.abs(left(li._r)));
+    for (const li of $('rooms').children) if (li._r) li.querySelector('.clk').textContent = li._r.wait ? li._r.startMin + ' dk' : mmss(Math.abs(left(li._r)));
   }
   const nick = () => $('nick').value.trim() || 'Yelkenci';
   const FAR = Yelken.Net.far; let busy = false;    // uzak sunucu uykudan uyanırken örnek odalar gösterilmez
@@ -57,7 +57,7 @@
   async function poll() {
     if (busy) return true; busy = true; const o = await Yelken.Net.rooms(); busy = false; if (!o && !online) return false;
     online = (o ? o.rooms : []).map(r => ({ ...r, at: Date.now() - r.t * 1000 }));
-    $('who').hidden = false; const l = o && o.lan && o.lan.join(' veya '); $('lan').hidden = !l; if (l) $('lanA').textContent = l; if (Date.now() > noteT) $('note').textContent = o ? 'Odalar gerçek. Boş yerlerdeki tekneleri bilgisayar sürer; biri katılınca birini devralır.' : FAR ? 'Oda sunucusu uyanıyor, bir dakika kadar sürebilir.' : 'Oda sunucusuna ulaşılamıyor, yeniden deneniyor.';
+    $('who').hidden = false; const l = o && o.lan && o.lan.join(' veya '); $('lan').hidden = !l; if (l) $('lanA').textContent = l; if (Date.now() > noteT) $('note').textContent = o ? 'Odalar gerçek. Startı odayı kuran verir. Botlar açıksa boş yerlerdeki tekneleri bilgisayar sürer.' : FAR ? 'Oda sunucusu uyanıyor, bir dakika kadar sürebilir.' : 'Oda sunucusuna ulaşılamıyor, yeniden deneniyor.';
     if (G.inMenu && screen === 'races') list(); return true;
   }
   // şifreli oda: doğru girilen şifre pencere açık kaldıkça hatırlanır
@@ -75,8 +75,8 @@
 
   // ---- yarış oluştur ----
   const KEY = 'yelken-ayar';
-  const S = { boat: '420', startMin: 1, type: 'filo', team: 2, place: 'bodrum', wind: 12, count: 8, laps: 1, flag: 'P' };
-  const OK = { boat: Object.keys(BOATS), startMin: [1, 2, 3, 5], type: ['filo', 'takim'], team: [1, 2, 3, 4], place: Object.keys(PLACE), laps: [1, 2], flag: ['P', 'I', 'U', 'B'] };
+  const S = { boat: '420', startMin: 1, type: 'filo', team: 2, place: 'bodrum', wind: 12, count: 8, laps: 1, flag: 'P', bots: 'var' };
+  const OK = { boat: Object.keys(BOATS), startMin: [1, 2, 3, 5], type: ['filo', 'takim'], team: [1, 2, 3, 4], place: Object.keys(PLACE), laps: [1, 2], flag: ['P', 'I', 'U', 'B'], bots: ['var', 'yok'] };
   const FLAG = { P: 'Erken çıkan geri dönüp yeniden start alır.', I: 'Son dakikada hattı geçen, hattın ucundan dolanır.', U: 'Son dakikada hattı geçen yarış dışı kalır.', B: 'Son dakikada hattı geçen yarış dışı kalır, tekrarında da yarışamaz.' };
   try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in S) if (OK[k] ? OK[k].includes(o[k]) : o[k] >= 1 && o[k] <= 30) S[k] = o[k]; } catch (e) { }
   const radios = (k, items) => { $('f-' + k).innerHTML = items.map(([v, h, x]) => `<label><input type="radio" name="${k}" id="${k}-${v}" value="${v}"${String(S[k]) === String(v) ? ' checked' : ''}><span${x || ''}>${h}</span></label>`).join(''); };
@@ -86,23 +86,25 @@
   radios('team', [1, 2, 3, 4].map(v => [v, v + 'v' + v]));
   radios('laps', [[1, '1 tur'], [2, '2 tur']]);
   radios('flag', [['P', 'P'], ['I', 'I'], ['U', 'U'], ['B', 'Siyah']]);
+  radios('bots', [['var', 'Açık'], ['yok', 'Kapalı']]);
   radios('place', Object.entries(PLACE).map(([k, p]) => [k, `<b>${p[0]}</b><small>${p[1]}</small>`, ` style="--p:linear-gradient(${p[2]})"`]));
   $('wind').value = S.wind; $('count').value = S.count;
   const force = w => w < 6 ? 'hafif' : w < 13 ? 'orta' : w < 20 ? 'sert' : 'çok sert';
   function sync() {
     const t = S.type === 'takim';
-    $('windO').textContent = `${S.wind} knot, ${force(S.wind)}`; $('countO').textContent = S.count === 1 ? 'yalnız sen' : S.count + ' kişi';
+    $('windO').textContent = `${S.wind} knot, ${force(S.wind)}`; $('countO').textContent = S.count === 1 ? 'yalnız sen' : (S.bots === 'yok' ? 'en çok ' : '') + S.count + ' kişi';
+    $('botsO').textContent = S.bots === 'yok' ? 'Yalnız katılan oyuncular yarışır.' : 'Boş yerlerdeki tekneleri bilgisayar sürer.';
     $('g-team').hidden = !t; $('g-count').hidden = t; $('flagO').textContent = FLAG[S.flag];
-    $('sum').textContent = `${BOATS[S.boat].name}, ${PLACE[S.place][0]}, ${S.wind} knot, ${t ? `${S.team}v${S.team} takım yarışı` : `${S.count} kişilik filo yarışı`}, start ${S.startMin} dakika${S.flag === 'P' ? '' : S.flag === 'B' ? ', siyah bayrak' : ', ' + S.flag + ' bayrağı'}`;
+    $('sum').textContent = `${BOATS[S.boat].name}, ${PLACE[S.place][0]}, ${S.wind} knot, ${t ? `${S.team}v${S.team} takım yarışı` : `${S.count} kişilik filo yarışı`}${S.bots === 'yok' ? ', botsuz' : ''}, start ${S.startMin} dakika${S.flag === 'P' ? '' : S.flag === 'B' ? ', siyah bayrak' : ', ' + S.flag + ' bayrağı'}`;
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { }
   }
   let pre;
   $('make').addEventListener('input', e => {
     if (e.target.id === 'pass') return;          // şifre cihaza kaydedilmez
-    const k = e.target.name, v = e.target.value; S[k] = k === 'boat' || k === 'place' || k === 'type' || k === 'flag' ? v : +v; sync();
+    const k = e.target.name, v = e.target.value; S[k] = k === 'boat' || k === 'place' || k === 'type' || k === 'flag' || k === 'bots' ? v : +v; sync();
     if (k === 'boat' || k === 'place') { clearTimeout(pre); pre = setTimeout(() => G.inMenu && G.demo({ boat: S.boat, place: S.place }), 200); }
   });
-  $('make').addEventListener('submit', e => { e.preventDefault(); clearTimeout(pre); const t = S.type === 'takim', c = { boat: S.boat, place: S.place, wind: S.wind, startMin: S.startMin, laps: S.laps, flag: S.flag, count: t ? S.team * 2 : S.count, team: t ? S.team : 0 }; online ? G.online({ k: 'create', cfg: c, name: nick(), pass: $('pass').value.trim() }) : G.start(c); });
+  $('make').addEventListener('submit', e => { e.preventDefault(); clearTimeout(pre); const t = S.type === 'takim', c = { boat: S.boat, place: S.place, wind: S.wind, startMin: S.startMin, laps: S.laps, flag: S.flag, count: t ? S.team * 2 : S.count, team: t ? S.team : 0, bots: S.bots !== 'yok' }; if (!online && !c.bots) { c.count = 1; c.team = 0; } online ? G.online({ k: 'create', cfg: c, name: nick(), pass: $('pass').value.trim() }) : G.start(c); });
   sync();
 
   // ---- ekranlar ----

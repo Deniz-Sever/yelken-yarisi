@@ -135,13 +135,21 @@ if (typeof module !== 'undefined') require('./yalikavak.js');
           mode: 'hold', tgt: 0, leg: -1, ocs: false, w: 0, pen: 0, rot: 0, dq: '', round: false, cool: 0, dirty: 1, slot, phase: 0, wp: null,
           skill: me ? 1 : rnd(.925, .995), bias: rnd(/[UB]/.test(c.flag) ? .8 : -.6, 2.6), fx: rnd(-.6, .6), tact: rnd(12, 45), aim: 0, done: 0, twa: 90, tws: c.wind, rate: 0, wander: null
         };
-        b.tgt = b.h; b.py = this.bow(b); b.px = b.x;
+        b.tgt = b.h; b.py = this.bow(b); b.px = b.x; b.y0 = b.y; b.h0 = b.h;
         this.boats.push(b);
       }
       this.me = this.boats[0];
       this.finished = this.out = 0; this.pairs = new Map();
       this.rank();
     }
+    // Botsuz odada boş yer: park eden tekne yarışta, sıralamada ve denizde yoktur (done < 0 onu kuralların dışında tutar)
+    park(b) { Object.assign(b, { off: true, done: -1, human: false, trim: null, x: b.id * 300, y: -9000, v: 0, spinOn: false, spin: 0, pen: 0, ocs: false, round: false, auto: false }); }
+    // tekneyi temiz halde start öncesi yerine koyar
+    berth(b) {
+      const me = b.human; Object.assign(b, { off: false, done: 0, x: b.slot, y: me ? -55 : b.y0, h: me ? 70 : b.h0, v: me ? 1.5 : 1, rud: 0, rate: 0, sheet: 1, pull: 0, steer: 0, spinOn: false, spin: 0, mode: 'hold', leg: -1, ocs: false, round: false, pen: 0, was: 0, rot: 0, still: 0, cool: 0, auto: false, w: 0, wp: null, wander: null, hist: null, sd: 0, tk: false, top: -1, shore: false });
+      b.tgt = b.h; b.twa = wrap(b.h - this.dirAt(b.x, b.y)); b.side = sgn(b.twa); b.trim = me ? trimFor(Math.abs(b.twa)) : null; b.py = this.bow(b); b.px = b.x;
+    }
+    get fleet() { let n = 0; for (const b of this.boats) if (!b.off) n++; return n; }
     say(type, b, data) { this.events.push({ type, b, data }); }
     opt(tws, k) { return this.tab[k > .5 ? 1 : 0][clamp(Math.round(tws), 1, 42)]; }
     bow(b) { return b.y + .5 * this.B.L * Math.cos(b.h * RAD); }
@@ -448,12 +456,12 @@ if (typeof module !== 'undefined') require('./yalikavak.js');
     }
     rank() {
       for (const b of this.boats) b.d = this.dtg(b);
-      this.order = this.boats.slice().sort((a, b) => a.d - b.d);
+      this.order = this.boats.filter(b => !b.off).sort((a, b) => a.d - b.d);
       this.order.forEach((b, i) => { b.pos = i + 1; const p = this.order[i - 1]; b.gap = !i ? 0 : p.done ? Math.max(0, b.d) : b.d - p.d; });
     }
     // Takım puanı (D3): bitiş sıralarının toplamı, az olan kazanır; eşitse birinciyi çıkaramayan takım. Yarış dışı kalan, tekne sayısı kadar puan alır.
     teams() {
-      const p = [0, 0]; for (const b of this.order) p[b.team] += b.dq ? this.boats.length : b.pos;
+      const p = [0, 0]; for (const b of this.boats) if (b.off) p[b.team] += this.boats.length; for (const b of this.order) p[b.team] += b.dq ? this.boats.length : b.pos;
       const first = this.order[0].team;
       return { p, lead: p[0] === p[1] ? 1 - first : p[0] < p[1] ? 0 : 1 };
     }
@@ -465,8 +473,8 @@ if (typeof module !== 'undefined') require('./yalikavak.js');
       const was = this.t;
       this.drift(dt);
       this.tick = (this.tick || 0) + 1;
-      for (const b of this.boats) if (!b.human && (this.tick + b.id) % 12 === 0) this.think(b);
-      for (const b of this.boats) this.move(b, dt);
+      for (const b of this.boats) if (!b.human && !b.off && (this.tick + b.id) % 12 === 0) this.think(b);
+      for (const b of this.boats) if (!b.off) this.move(b, dt);
       this.watchRules(); this.collide(); for (const b of this.boats) this.autoTurns(b);
       if (was < 0 && this.t >= 0) {
         this.say('gun', this.me);

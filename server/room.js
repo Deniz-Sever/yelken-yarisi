@@ -3,7 +3,7 @@
 require('../sim.js');
 const { Sim, BOATS, clamp, trimFor } = globalThis.Yelken;
 const PLACES = ['bodrum', 'yalikavak', 'bitez', 'turgutreis'];
-const LIMIT = { rooms: 50, watchers: 20, empty: 20, race: 900, after: 60, late: -5 };
+const LIMIT = { rooms: 50, watchers: 20, empty: 20, race: 900, after: 60, late: -5, wait: 1800 };      // wait: kuran başlatmazsa sayım yarım saatin sonunda kendiliğinden başlar
 const id = () => globalThis.crypto.randomUUID();
 const int = (v, a, b, d) => Number.isFinite(+v) ? clamp(Math.round(+v), a, b) : d;
 const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000, r4 = v => Math.round(v * 1e4) / 1e4;
@@ -16,7 +16,7 @@ function clean(c) {
   const team = int(c.team, 0, 4, 0);
   return {
     boat: Object.hasOwn(BOATS, c.boat) ? c.boat : '420', place: PLACES.includes(c.place) ? c.place : 'bodrum', wind: int(c.wind, 1, 30, 12),
-    startMin: [1, 2, 3, 5].includes(+c.startMin) ? +c.startMin : 1, laps: int(c.laps, 1, 2, 1), team, count: team ? team * 2 : int(c.count, 1, 30, 8),
+    startMin: [1, 2, 3, 5].includes(+c.startMin) ? +c.startMin : 1, laps: int(c.laps, 1, 2, 1), team, count: team ? team * 2 : int(c.count, 1, 30, 8), bots: c.bots !== false,
     flag: ['P', 'I', 'U', 'B'].includes(c.flag) ? c.flag : 'P'
   };
 }
@@ -24,12 +24,25 @@ function clean(c) {
 class Room {
   constructor(cfg, host) {
     this.id = id().slice(0, 8); this.host = host; this.cfg = { ...cfg, room: host + ' yarışı' };
-    this.sim = new Sim({ ...cfg, watch: true });             // hepsi bilgisayarla başlar, oyuncular tekne devralır
+    this.sim = new Sim({ ...cfg, watch: true, startIn: Math.max(LIMIT.wait, cfg.startMin * 60 + 1) }); this.wait = true; this.boss = 0;      // boss: startı verecek yer
+    if (!cfg.bots) { for (const b of this.sim.boats) this.sim.park(b); this.sim.rank(); }
+    // hepsi bilgisayarla başlar, oyuncular tekne devralır
     this.seats = this.sim.boats.map(() => null);             // {token, conn}
     this.watchers = new Set(); this.acc = 0; this.snap = 0; this.gust = 0; this.idle = 0; this.over = 0; this.dead = false;
   }
   get humans() { return this.sim.boats.filter(b => b.human).length; }
-  info() { const c = this.cfg; return { id: this.id, name: c.room, host: this.host, boat: c.boat, place: c.place, wind: c.wind, startMin: c.startMin, laps: c.laps, team: c.team, max: c.count, lock: this.pass ? 1 : 0, inn: this.humans, t: Math.round(this.sim.t * 10) / 10 }; }
+  info() { const c = this.cfg; return { id: this.id, name: c.room, host: this.host, boat: c.boat, place: c.place, wind: c.wind, startMin: c.startMin, laps: c.laps, team: c.team, max: c.count, bots: c.bots ? 1 : 0, wait: this.wait ? 1 : 0, lock: this.pass ? 1 : 0, inn: this.humans, t: this.wait ? -c.startMin * 60 : Math.round(this.sim.t * 10) / 10 }; }
+  // startı odayı kuran verir; tekneler yerine döner, sayım baştan başlar
+  go() {
+    if (!this.wait) return; const s = this.sim, t = -this.cfg.startMin * 60, j = t - s.t; this.wait = false; s.t = t; s.pairs = new Map(); s.events.length = 0;
+    for (const b of s.boats) if (!b.off) s.berth(b); for (const q of this.seats) if (q && q.q) q.q.length = 0; s.rank(); this.all({ k: 'go', j }); this.snap = 1;
+  }
+  // kuran çıkar veya 10 saniyeden uzun koparsa startı odadaki sıradaki oyuncu verir
+  lead() {
+    const q = this.seats[this.boss]; if (this.sim.t >= -this.cfg.startMin * 60) { this.wait = false; return; }
+    if (!q || !q.conn && Date.now() - q.gone > 10000) { const i = this.seats.findIndex(s => s && s.conn); if (i >= 0) this.boss = i; }
+    if (!this.cfg.bots) this.seats.forEach((s, i) => { const b = this.sim.boats[i]; if (s && !s.conn && !b.off && Date.now() - s.gone > 20000) { this.sim.park(b); this.sim.rank(); } });
+  }
   *conns() { for (const s of this.seats) if (s && s.conn) yield s.conn; yield* this.watchers; }
   all(o) { const s = JSON.stringify(o); for (const c of this.conns()) c.send(s); }
   init(conn, seat, token) {
@@ -48,6 +61,7 @@ class Room {
       this.seats[i] = { token: id(), conn, name: n };
     }
     const b = this.sim.boats[i], seat = this.seats[i];
+    if (b.off) { b.human = true; this.sim.berth(b); this.sim.rank(); }
     Object.assign(b, { name: seat.name, human: true, skill: 1, mode: 'hold', tgt: b.h, steer: 0, sheet: 1, pull: 0, trim: trimFor(Math.abs(b.twa)), wp: null, vside: b.twa < 0 ? -1 : 1 });
     this.wire(conn, i); this.init(conn, i, seat.token); this.all({ k: 'p', i, name: b.name, human: 1 });
   }
@@ -58,16 +72,17 @@ class Room {
       const now = Math.floor(Date.now() / 1000); if (now !== sec) { sec = now; n = 0; } if (++n > 60) return;
       if (m.k === 'leave') return this.leave(conn, i, true);
       if (m.k === 'ping') return conn.send({ k: 'pong', n: Number(m.n) || 0, t: r3(this.sim.t) });
+      if (m.k === 'start') { if (this.wait && i === this.boss && seat && seat.conn === conn) this.go(); return; }
       if (m.k === 'hail') { if (seat && seat.conn === conn) this.sim.hail(this.sim.boats[i], String(m.w)); return; }
       if (i >= 0 && this.seats[i] && this.seats[i].conn === conn) this.queue(this.seats[i], m);
     };
     conn.onclose = () => this.leave(conn, i, false);
   }
-  // Bilerek çıkan yerini boşaltır; bağlantısı kopan yerine dönebilir. İki durumda da tekneyi bilgisayar sürer.
+  // Bilerek çıkan yerini boşaltır; bağlantısı kopan yerine dönebilir. İki durumda da tekneyi bilgisayar sürer; botsuz odada bilerek çıkanın teknesi kalkar.
   leave(conn, i, gone) {
     if (i < 0) { this.watchers.delete(conn); return; }
     const s = this.seats[i]; if (!s || s.conn !== conn) return;
-    s.conn = null; s.gone = Date.now(); const b = this.sim.boats[i]; b.human = false; b.trim = null; b.sheet = 1; b.skill = .95; b.steer = 0; b.side = b.twa < 0 ? -1 : 1; if (gone) this.seats[i] = null;
+    s.conn = null; s.gone = Date.now(); const b = this.sim.boats[i]; b.human = false; b.trim = null; b.sheet = 1; b.skill = .95; b.steer = 0; b.side = b.twa < 0 ? -1 : 1; if (gone) { this.seats[i] = null; if (!this.cfg.bots && !b.done) { this.sim.park(b); this.sim.rank(); } }
     this.all({ k: 'p', i, name: b.name, human: 0 });
   }
   // Komut, istemcinin yazdığı yarış saatinde işlenir. Geçmişe işlenmez, en çok yarım saniye bekletilir, sıra bozulmaz.
@@ -80,18 +95,18 @@ class Room {
   mine(i) { const b = this.sim.boats[i]; return { a: this.seats[i].ack, x: r4(b.x), y: r4(b.y), h: r4(b.h), v: r4(b.v), rate: r2(b.rate), rud: r3(b.rud), dirty: r3(b.dirty), tgt: r3(b.tgt), keep: b.keep, steer: b.steer || 0, sheet: r3(b.sheet), trim: r3(b.trim), pull: b.pull, mode: b.mode, vside: b.vside || 1, vup: !!b.vup, turnTo: r3(b.turnTo || 0), spin: r3(b.spin), spinOn: b.spinOn, pen: b.pen, auto: !!b.auto, rot: r3(b.rot), still: r3(b.still || 0), pdir: b.pdir || 1, pside: b.pside || 1 }; }
   state() {
     const s = this.sim;
-    return { t: r3(s.t), c: r3(s.clock), f: s.finished, b: s.boats.map(b => [r2(b.x), r2(b.y), r2(b.h), r3(b.v), r2(b.rate), r2(b.sheet), r2(b.spin), b.spinOn ? 1 : 0, b.leg, b.ocs ? 1 : 0, r2(Math.max(0, b.pen)), b.done, b.done ? r2(b.time) : 0, b.mode, b.vside || 1, b.vup ? 1 : 0, r2(b.turnTo || 0), b.human && b.steer || b.mode === 'pen' ? 999 : r2(b.tgt), b.dq, b.round ? 1 : 0, b.human ? r2(b.trim) : 0]) };
+    return { t: r3(s.t), c: r3(s.clock), f: s.finished, w: this.wait ? this.boss + 1 : 0, b: s.boats.map(b => b.off ? 0 : [r2(b.x), r2(b.y), r2(b.h), r3(b.v), r2(b.rate), r2(b.sheet), r2(b.spin), b.spinOn ? 1 : 0, b.leg, b.ocs ? 1 : 0, r2(Math.max(0, b.pen)), b.done, b.done ? r2(b.time) : 0, b.mode, b.vside || 1, b.vup ? 1 : 0, r2(b.turnTo || 0), b.human && b.steer || b.mode === 'pen' ? 999 : r2(b.tgt), b.dq, b.round ? 1 : 0, b.human ? r2(b.trim) : 0]) };
   }
   gusts() { return this.sim.packGusts(); }
   tick(dt) {
-    const s = this.sim; this.acc += Math.min(dt, .5);
+    const s = this.sim; this.acc += Math.min(dt, .5); if (this.wait) this.lead();
     while (this.acc >= 1 / 60) { this.due(); s.step(1 / 60); this.acc -= 1 / 60; }
     const ev = s.events.filter(e => !/^(tack|gybe|hoist|drop)$/.test(e.type)).map(e => ({ y: e.type, b: e.b.id, d: e.data && e.data.other ? { ...e.data, other: e.data.other.id } : e.data }));
     s.events.length = 0; if (ev.length) this.all({ k: 'e', e: ev });
     if ((this.snap += dt) >= 1 / 15) { this.snap %= 1 / 15; const o = { k: 's', s: this.state() }; if ((this.gust -= 1 / 15) <= 0) { this.gust = 1; o.g = this.gusts(); }
       const j = JSON.stringify(o), head = j.slice(0, -1); this.seats.forEach((q, i) => { if (q && q.conn) q.conn.send(head + ',"me":' + JSON.stringify(this.mine(i)) + '}'); }); for (const c of this.watchers) c.send(j); }
     this.idle = this.conns().next().done ? this.idle + dt : 0;
-    if (s.finished === s.boats.length) this.over += dt;
+    if (s.finished >= s.fleet) this.over += dt;
     if (this.idle > LIMIT.empty || this.over > LIMIT.after || s.t > LIMIT.race) { this.all({ k: 'end' }); this.dead = true; for (const c of [...this.conns()]) { c.onclose = () => { }; c.close(); } }
   }
 }

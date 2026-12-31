@@ -12,6 +12,9 @@
       this.me = this.boats[Math.max(0, m.seat)];
       this.apply(m.s, m.g, null, true); this.rank();
     }
+    // start verildi: yarış saati j kadar ileri atlar
+    jump(j) { this.t += j; this.base += j; if (this.off != null) this.off += j; this.offs = this.offs.map(v => v + j); for (const c of this.pend) c.t += j; for (const b of this.boats) b.seen = 0; this.wait = 0; }
+    get host() { return !!this.wait && this.wait === this.seat + 1; }                // startı ben vereceğim
     // Saat farkı: yoklama mesajı sunucuya vardığında yarış saati kaçtı? Geç varanlar da yetişsin diye yükseğe yakın değer alınır.
     clocked(sent, t) {
       this.offs.push(t - sent); if (this.offs.length > 24) this.offs.shift();
@@ -25,16 +28,16 @@
     }
     apply(s, g, me, hard) {
       const now = this.goal(); this.heard = clockS(); if (hard || Math.abs(now - this.t) > .6) { this.t = now; hard = true; }
-      const P = this.t, span = clamp(P - s.t, 0, 1.5), clock = s.c + (P - s.t); this.finished = s.f;
+      const P = this.t, span = clamp(P - s.t, 0, 1.5), clock = s.c + (P - s.t); this.finished = s.f; this.wait = s.w || 0; let crew = false;
       if (g) this.setGusts(g);
       s.b.forEach((a, i) => {
-        const b = this.boats[i]; b.leg = a[8]; b.ocs = !!a[9]; b.pen = a[10]; b.done = a[11]; b.time = a[12]; b.dq = a[18] || ''; b.round = !!a[19]; if (i !== this.seat || !me) b.trim = a[20] || null; if (i === this.seat && me) return;
+        const b = this.boats[i]; if (!a) { if (!b.off) { this.park(b); crew = true; } return; } if (b.off) { b.off = false; b.seen = 0; b.x = b.y = 1e5; crew = true; } b.leg = a[8]; b.ocs = !!a[9]; b.pen = a[10]; b.done = a[11]; b.time = a[12]; b.dq = a[18] || ''; b.round = !!a[19]; if (i !== this.seat || !me) b.trim = a[20] || null; if (i === this.seat && me) return;
         const gap = s.t - (b.seen || 0); b.acc = !hard && gap > .03 && gap < 1 ? clamp(b.acc * .6 + (a[3] - b.sv) / gap * .4, -1.5, 1.5) : 0; b.seen = s.t; b.sv = a[3];
         b.rate = a[4]; b.sheet = a[5]; b.spin = a[6]; b.spinOn = !!a[7]; b.mode = a[13]; b.vside = a[14]; b.vup = !!a[15]; b.turnTo = a[16]; b.aimTo = a[17];
         const o = { x: a[0], y: a[1], h: a[2], v: a[3] }; for (let q = span; q > 1e-4; q -= 1 / 30) this.glide(b, o, Math.min(q, 1 / 30));
         b.v = o.v; this.blend(b, b.x, b.y, b.h, o.x, o.y, o.h, hard);
       });
-      this.clock = clock; if (me && this.seat >= 0) this.replay(s, me, clock, span, hard);
+      this.clock = clock; if (me && this.seat >= 0) this.replay(s, me, clock, span, hard); if (crew) { this.rank(); if (this.seat < 0 && this.me.off && this.order[0]) this.me = this.order[0]; }
     }
     replay(s, me, clock, span, hard) {
       const b = this.me, x = b.x, y = b.y, h = b.h, steer = b.steer, sheet = b.sheet, pull = b.pull, ev = this.events.length, P = this.t; this.pend = this.pend.filter(c => c.n > me.a && c.t > s.t - 2);   // 2 sn'de işlenmeyen komut sunucuya ulaşmamıştır
@@ -52,7 +55,7 @@
       const was = this.t, d = this.goal() - this.t, dt = real * (1 + clamp(d * 2, -.12, .12)); if (this.beat) this.beat();
       this.drift(dt); if (Math.abs(d) > .6) { this.clock += d; this.t += d; }
       for (const b of this.boats) {
-        const own = b.id === this.seat; if (own) this.move(b, dt); else { this.glide(b, b, dt); b.rate = b.r; b.twa = wrap(b.h - this.dirAt(b.x, b.y)); b.tws = this.wind(b.x, b.y); b.spin = clamp(b.spin + (b.spinOn ? dt / 3.2 : -dt / 2.4), 0, 1); }
+        if (b.off) continue; const own = b.id === this.seat; if (own) this.move(b, dt); else { this.glide(b, b, dt); b.rate = b.r; b.twa = wrap(b.h - this.dirAt(b.x, b.y)); b.tws = this.wind(b.x, b.y); b.spin = clamp(b.spin + (b.spinOn ? dt / 3.2 : -dt / 2.4), 0, 1); }
         const k = 1 - Math.exp(-real * (own ? 6 : 7)), px = b.ex * k, py = b.ey * k, ph = b.eh * k; b.x += px; b.y += py; b.h = wrap(b.h + ph); b.ex -= px; b.ey -= py; b.eh -= ph;
       }
       if (this.t - was < .3) { if (was < 0 && this.t >= 0) this.say('horn', this.me); for (const s of [240, 180, 120, 60, 30, 10, 5, 4, 3, 2, 1]) if (was < -s && this.t >= -s) this.say('count', this.me, s); }
@@ -63,7 +66,7 @@
   // sayfa başka yerdeyse (GitHub Pages) odalar bu adresteki sunucudadır; evde ve sunucunun kendi sayfasında boş kalır
   let far = ''; try { const s = new URL(YELKEN_SUNUCU).origin; if (s !== location.origin && (location.protocol === 'https:' || s.startsWith('http://localhost:'))) far = s; } catch (e) { }
   const base = far || location.origin;
-  // on: {init(sim, cfg), person(i), weak(), lost(), fail(mesaj), end()}
+  // on: {init(sim, cfg), person(i), go(), weak(), lost(), fail(mesaj), end()}
   function connect(first, on) {
     let ws, sim = null, token, room, shut = false, tries = 0, prev = '', seq = 0, ping = 0, pinged = 0, warned = 0; const sent = new Map();
     const send = o => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
@@ -83,8 +86,9 @@
         else if (m.k === 'err') { shut = true; on.fail(m.m); }
         else if (!sim) return;
         else if (m.k === 's') sim.apply(m.s, m.g, m.me);
+        else if (m.k === 'go') { sim.jump(m.j); on.go(); }
         else if (m.k === 'pong') { if (sent.has(m.n)) { sim.clocked(sent.get(m.n), m.t); sent.delete(m.n); } }
-        else if (m.k === 'e') for (const x of m.e) if (x.y !== 'count') sim.events.push({ type: x.y, b: sim.boats[x.b], data: x.d && x.d.other != null ? { ...x.d, other: sim.boats[x.d.other] } : x.d });
+        else if (m.k === 'e') { for (const x of m.e) if (x.y !== 'count') sim.events.push({ type: x.y, b: sim.boats[x.b], data: x.d && x.d.other != null ? { ...x.d, other: sim.boats[x.d.other] } : x.d }); }
         else if (m.k === 'p') { const b = sim.boats[m.i]; b.human = !!m.human; if (m.i !== sim.seat && b.name !== m.name) { b.name = m.name; on.person(m.i); } }
         else if (m.k === 'end') { shut = true; on.end(); }
       };
@@ -99,6 +103,7 @@
     open(first);
     return {
       cmd(k) { order({ k }); },
+      begin() { send({ k: 'start' }); },
       hail(w) { send({ k: 'hail', w }); },
       input(s, e) { const n = s + '|' + e; if (n !== prev) { prev = n; order({ k: 'in', s, e }); } },
       close() { if (shut) return; shut = true; send({ k: 'leave' }); ws.close(); }

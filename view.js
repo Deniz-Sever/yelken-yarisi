@@ -112,7 +112,7 @@
     seg(i, x0, y0, x1, y1, col, a, w) { const u = this.sea.u; u.seg.value[i].set(x0, -y0, x1, -y1); u.segC.value[i].set(col[0], col[1], col[2], a); u.segW.value[i] = w || .14; }
     frame(dt, t) {
       S.now = t; const sim = this.sim, me = sim.me, u = this.sea.u, B = sim.B, px = me.x, pz = -me.y; S.cx = px; S.cz = pz;
-      this.boats.forEach((g, i) => { const b = sim.boats[i]; g.near = Math.hypot(b.x - px, b.y - me.y); g.sync(dt, sim, this.spray, g.near); });
+      this.boats.forEach((g, i) => { const b = sim.boats[i]; g.visible = !b.off; if (b.off) { g.wake.visible = false; return; } g.near = Math.hypot(b.x - px, b.y - me.y); g.sync(dt, sim, this.spray, g.near); });
       const dir = sim.dirAt(px, me.y) * RAD, gale = me.tws * .5144 * .45; this.spray.step(dt, -Math.sin(dir) * gale, Math.cos(dir) * gale);
       for (const f of this.floats) if (f !== this.rc) { const x = f.position.x, z = f.position.z, e = .8; f.position.y = wave(x, z); f.rotation.x = Math.atan2(wave(x, z - e) - wave(x, z + e), 2 * e) * -.9 + Math.sin(t * 1.3 + x) * .03; f.rotation.z = Math.atan2(wave(x + e, z) - wave(x - e, z), 2 * e) * .9 + clamp(me.tws * .004, 0, .1); }
       { const r = this.rc, f = r.float; f.step(dt, r.position.x, r.position.z, Math.sin(dir), -Math.cos(dir), 0); r.position.y = f.y; r.rotation.set(f.pitch, -dir, f.roll); }

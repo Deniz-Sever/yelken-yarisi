@@ -1,8 +1,8 @@
-// Oda sunucusu testi: node server/test.js  (yedi parça aynı anda, 5194-5199 portlarında)
+// Oda sunucusu testi: node server/test.js  (sekiz parça aynı anda, 5193-5199 portlarında)
 const { spawn } = require('child_process'), path = require('path'), assert = require('assert'), http = require('http');
 const PART = process.argv[2];
-if (!PART) { let bad = 0, n = 0; for (const p of ['kurallar', 'zaman', 'yaris', 'ag', 'internet', 'ayri', '']) spawn(process.execPath, p ? [__filename, p] : [path.join(__dirname, 'rules-test.js')], { stdio: 'inherit' }).on('exit', c => { bad |= c; if (++n === 7) { console.log(bad ? 'TEST HATASI' : 'Hepsi geçti'); process.exit(bad); } }); return; }
-const PORT = PART === 'zaman' ? 5198 : PART === 'yaris' ? 5197 : PART === 'ag' ? 5196 : PART === 'internet' ? 5195 : PART === 'ayri' ? 5194 : 5199, URL_ = `ws://127.0.0.1:${PORT}/ws`, wait = ms => new Promise(r => setTimeout(r, ms));
+if (!PART) { let bad = 0, n = 0; for (const p of ['kurallar', 'zaman', 'yaris', 'ag', 'internet', 'ayri', 'kuran', '']) spawn(process.execPath, p ? [__filename, p] : [path.join(__dirname, 'rules-test.js')], { stdio: 'inherit' }).on('exit', c => { bad |= c; if (++n === 8) { console.log(bad ? 'TEST HATASI' : 'Hepsi geçti'); process.exit(bad); } }); return; }
+const PORT = PART === 'zaman' ? 5198 : PART === 'yaris' ? 5197 : PART === 'ag' ? 5196 : PART === 'internet' ? 5195 : PART === 'ayri' ? 5194 : PART === 'kuran' ? 5193 : 5199, URL_ = `ws://127.0.0.1:${PORT}/ws`, wait = ms => new Promise(r => setTimeout(r, ms));
 const srv = spawn(process.execPath, [path.join(__dirname, '..', 'serve.js'), ...(PART === 'ag' ? ['--ev'] : PART === 'internet' || PART === 'ayri' ? ['--internet'] : [])], { env: { ...process.env, PORT, ...(PART === 'internet' ? { SITE: 'https://yelken.example/', ODA: 3, GOOGLE_KOD: 'abc-1_"<' } : PART === 'ayri' ? { SITE: 'oda.example', SAYFA: 'https://ali.github.io/yelken-yarisi/' } : {}), YELKEN_HIZ: PART === 'zaman' ? 12 : PART === 'yaris' ? 8 : 1 }, stdio: 'inherit' });
 function client(first) {
   const c = { all: [], ws: new WebSocket(URL_) };
@@ -20,6 +20,7 @@ const ok = s => console.log('  tamam:', s);
   if (PART === 'ag') return lan();
   if (PART === 'internet') return net();
   if (PART === 'ayri') return apart();
+  if (PART === 'kuran') return host();
   const a = client({ k: 'create', name: 'Ayşe<script>', cfg: { boat: '420', count: 3, wind: 999, place: 'yok', startMin: 7 } }); await until(() => a.init, 'oda');
   assert.equal(a.init.seat, 0); assert.equal(a.init.cfg.wind, 30); assert.equal(a.init.cfg.place, 'bodrum'); assert.equal(a.init.cfg.startMin, 1); assert.equal(a.init.boats[0][0], 'Ayşescript'); ok('oda kuruldu, geçersiz ayarlar temizlendi');
   const r2 = client({ k: 'create', name: 'Ali', cfg: { count: 3 } }); await until(() => r2.init, 'oda 2'); const bn = r2.init.boats[2][0], r3 = client({ k: 'join', id: r2.init.id, name: bn }); await until(() => r3.init, 'isim'); assert.equal(r3.init.boats[1][0], bn); assert.notEqual(r3.init.boats[2][0], bn); r2.send({ k: 'leave' }); r3.send({ k: 'leave' }); ok('bilgisayarla aynı adı taşıyan oyuncu adını korudu');
@@ -50,7 +51,7 @@ const ok = s => console.log('  tamam:', s);
 })().catch(e => { console.error('HATA', e); srv.kill(); process.exit(1); });
 async function timing() {                                    // start, geç katılma, boş odanın kapanması (12 kat hızlı)
   const a = client({ k: 'create', name: 'Ece', cfg: { boat: '420', count: 3 } }); await until(() => a.init, 'oda'); const id = a.init.id;
-  const w = client({ k: 'watch', id }); await until(() => w.init, 'izleme');
+  const w = client({ k: 'watch', id }); await until(() => w.init, 'izleme'); a.send({ k: 'start' });
   await until(() => a.s.t > .5, 'start'); await wait(100); assert.ok(a.all.some(m => m.k === 'e' && m.e.some(x => x.y === 'gun')));
   const l = client({ k: 'join', id, name: 'Geç' }); await until(() => l.err, 'geç'); ok('start verildi, geç gelen: ' + l.err);
   a.send({ k: 'leave' }); await until(() => w.all.some(m => m.k === 'p' && !m.human), 'çıkış'); w.ws.close();
@@ -95,10 +96,22 @@ async function apart() {                                     // sayfa GitHub Pag
   assert.ok(await up('https://ali.github.io')); assert.ok(!await up('https://veli.github.io')); assert.ok(!await up('https://ali.github.io.kotu.example')); ok('ayrı sayfadan odalara girilir, başka sayfadan girilemez');
   srv.kill(); process.exit(0);
 }
+async function host() {                                      // startı kuran verir, botsuz oda
+  const on = c => c.s.b.filter(Boolean).length, went = c => c.all.filter(m => m.k === 'go').length;
+  const a = client({ k: 'create', name: 'Ece', cfg: { boat: '420', count: 5, startMin: 2, bots: false } }); await until(() => a.init, 'oda'); const id = a.init.id;
+  assert.equal(on(a), 1); assert.equal(a.s.w, 1); assert.ok(a.s.t < -1000); let r = (await rooms())[0]; assert.deepEqual([r.wait, r.bots, r.inn, r.max, r.t], [1, 0, 1, 5, -120]);
+  const b = client({ k: 'join', id, name: 'Can' }), w = client({ k: 'watch', id }); await until(() => b.init && w.init, 'katılma'); await until(() => on(a) === 2 && on(w) === 2, 'iki tekne'); ok('botsuz odada yalnız oyuncuların tekneleri var, sayım bekliyor');
+  b.send({ k: 'start' }); w.send({ k: 'start' }); await wait(400); assert.equal(went(a), 0); assert.equal(a.s.w, 1);
+  a.send({ k: 'in', s: 1, e: 0, n: 1, t: a.s.t }); await wait(700); a.send({ k: 'start' }); a.send({ k: 'start' }); await until(() => went(a) && went(b) && went(w) && !a.s.w, 'start'); await wait(200); assert.equal(went(b), 1);
+  assert.ok(a.s.t > -121 && a.s.t < -118, 'saat ' + a.s.t); for (const i of [0, 1]) assert.ok(Math.abs(a.boat(i)[1] + 55) < 8, 'yer ' + a.boat(i)[1]); r = (await rooms())[0]; assert.equal(r.wait, 0); ok('startı yalnız kuran verdi, tekneler yerine döndü, sayım 2 dakikadan başladı');
+  const h = b.boat(1)[2]; b.send({ k: 'in', s: 1, e: 0, n: 1, t: b.s.t }); await wait(800); assert.ok(Math.abs(b.boat(1)[2] - h) > 5); const c = client({ k: 'join', id, name: 'Geç' }); await until(() => c.init, 'sayımda katılma'); await until(() => on(a) === 3, 'üç'); c.send({ k: 'leave' }); await until(() => on(a) === 2, 'çıkan'); ok('sayımda katılınır, çıkanın teknesi kalkar');
+  const d = client({ k: 'create', name: 'Ali', cfg: { count: 4, startMin: 1 } }); await until(() => d.init, 'oda 2'); assert.equal(on(d), 4); const e = client({ k: 'join', id: d.init.id, name: 'Su' }); await until(() => e.init, 'katılma 2'); d.send({ k: 'leave' }); await until(() => e.s.w === 2, 'yeni kuran'); assert.equal(on(e), 4); e.send({ k: 'start' }); await until(() => went(e), 'start 2'); ok('botlu oda dolu, kuran çıkınca startı sıradaki verir');
+  srv.kill(); process.exit(0);
+}
 async function race() {                                      // iki oyuncu yalnız komut yollayarak yarışı bitirir
   require('../sim.js'); const { Sim, wrap, trimFor } = globalThis.Yelken, end = [];
   const a = client({ k: 'create', name: 'Ece', cfg: { boat: '420', count: 4, wind: 16 } }); await until(() => a.init, 'oda');
-  const b = client({ k: 'join', id: a.init.id, name: 'Kaan' }); await until(() => b.init, 'katılma');
+  const b = client({ k: 'join', id: a.init.id, name: 'Kaan' }); await until(() => b.init, 'katılma'); a.send({ k: 'start' }); await until(() => !a.s.w && !b.s.w, 'start');
   for (const c of [a, b]) {
     const i = c.init.seat, s = new Sim({ ...c.init.cfg, watch: true }), old = c.ws.onmessage; let n = 0, was = '';
     c.ws.onmessage = e => {

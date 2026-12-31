@@ -43,6 +43,7 @@ kbd{font:600 13px/1 "Barlow Condensed",sans-serif;border:1px solid currentColor;
 #clock{left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);text-align:center;padding:7px 18px 8px;min-width:150px}
 #clock b{display:block;font-size:42px;line-height:.95;font-weight:700}
 #clock span{font-size:16px;font-weight:600;color:var(--mute);white-space:nowrap}
+#begin{left:50%;top:calc(max(14px,env(safe-area-inset-top)) + 92px);transform:translateX(-50%);min-height:50px;padding:0 24px;font-size:24px;font-weight:700;background:var(--buoy);color:#2a0b00;white-space:nowrap}#begin:hover{background:#ff7340}body.wait #msg{top:170px}
 #clock.hot{background:var(--buoy)}#clock.hot b,#clock.hot span{color:#2a0b00}
 #msg{z-index:3;left:50%;top:112px;transform:translateX(-50%);width:max-content;max-width:min(430px,calc(100vw - 32px));padding:9px 16px;font-size:20px;font-weight:600;line-height:1.15;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
 #msg.show{opacity:1}#msg.bad{background:var(--bad);color:#fff}#msg.good{background:var(--good);color:#fff}
@@ -65,7 +66,7 @@ kbd{font:600 13px/1 "Barlow Condensed",sans-serif;border:1px solid currentColor;
 #act button:hover,#helm button:hover,#gear:hover{background:rgba(255,255,255,.72)}
 #act #tack{width:var(--t);height:var(--t);background:rgba(255,90,31,.76);color:#2a0b00}#act #tack:hover{background:rgba(255,90,31,.9)}#act #tack:active{background:#e04509}#tack .ic{width:34px;height:34px}
 #act button.on,#helm button.on,#helm button:active,#act #vmg:active,#act #kite:active{background:rgba(6,40,61,.82);color:#fff}
-#sheet{position:relative;display:flex;gap:inherit;margin-left:5px}#act button.hint,#helm button.hint{background:rgba(255,208,33,.88);color:#2a1d00}
+#sheet{position:absolute;right:0;bottom:calc(100% + 9px);display:flex;gap:9px}#act button.hint,#helm button.hint{background:rgba(255,208,33,.88);color:#2a1d00}
 #trim{position:absolute;left:4px;right:4px;top:-13px;height:7px;border-radius:4px;background:rgba(6,40,61,.62);box-shadow:0 0 0 1px rgba(255,255,255,.55)}#trim i{position:absolute;top:0;bottom:0;border-radius:4px;background:#2fd483}#trim u{position:absolute;top:-3px;bottom:-3px;width:4px;margin-left:-2px;border-radius:2px;background:#fff;box-shadow:0 0 0 1px rgba(6,40,61,.7)}
 #kite{position:relative;overflow:hidden}#kite u{position:absolute;left:0;bottom:0;height:5px;background:var(--buoy);width:0}
 #gear{right:max(14px,env(safe-area-inset-right));top:calc(max(14px,env(safe-area-inset-top)) + 54px);width:44px;height:44px}
@@ -156,10 +157,10 @@ fieldset{border:0;margin:0 0 20px;padding:0}legend,.rng{font-weight:600;font-siz
  #quick{right:calc(max(8px,env(safe-area-inset-right)) + 46px);top:calc(max(8px,env(safe-area-inset-top)) + 84px);min-height:40px;font-size:17px;padding:0 12px}
  #say{right:calc(max(8px,env(safe-area-inset-right)) + 46px);top:calc(max(8px,env(safe-area-inset-top)) + 38px);width:226px;padding:5px}#say button{min-height:38px;font-size:16px}#sayE button{font-size:18px}.bub{font-size:16px;padding:3px 9px 4px}.bub.emo{font-size:26px}
  #act,#helm{bottom:max(10px,env(safe-area-inset-bottom));gap:6px}#act{right:max(8px,env(safe-area-inset-right))}#helm{left:max(8px,env(safe-area-inset-left))}
- #msg{font-size:15px;padding:5px 11px;top:62px;max-width:calc(100vw - 230px)}
+ #msg{font-size:15px;padding:5px 11px;top:62px;max-width:calc(100vw - 230px)}#begin{top:calc(max(8px,env(safe-area-inset-top)) + 54px);min-height:42px;font-size:19px;padding:0 16px}body.wait #msg{top:112px}
  #tag{font-size:13px;padding:2px 7px 3px}#tag.early,#tag.now,#tag.late{font-size:13px;padding:3px 8px}#tag.early b,#tag.now b,#tag.late b{font-size:19px}
 }
-@media(max-width:560px){#say{top:calc(max(8px,env(safe-area-inset-top)) + 58px)}#sheet{position:absolute;left:0;bottom:calc(100% + 8px);margin:0}#msg{top:auto;bottom:150px;max-width:calc(100vw - 24px)}#big{top:max(64px,calc(env(safe-area-inset-top) + 58px))}.f,#keys,#syms{grid-template-columns:1fr}}
+@media(max-width:560px){#say{top:calc(max(8px,env(safe-area-inset-top)) + 58px)}#msg,body.wait #msg{top:auto;bottom:150px;max-width:calc(100vw - 24px)}#big{top:max(64px,calc(env(safe-area-inset-top) + 58px))}.f,#keys,#syms{grid-template-columns:1fr}}
 @media(max-width:345px){:root{--b:40px;--t:48px}}
 @media(min-width:561px) and (min-height:561px) and (max-width:900px){#msg{max-width:calc(100vw - 420px)}}
 @media(max-height:560px){#big{top:8px;width:calc(100vh - 16px)}}
@@ -193,8 +194,8 @@ dialog h2{margin:18px 0 6px;font:700 22px/1.1 "Barlow Condensed","Arial Narrow",
   <symbol id="i-gybe" viewBox="0 0 24 24"><path d="M5 4v8a7 7 0 0 0 14 0V6"/><path d="m15 9.5 4-4 4 4"/></symbol>
   <symbol id="i-vmg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/></symbol>
   <symbol id="i-kite" viewBox="0 0 24 24"><path d="M3 12.5a9 9.5 0 0 1 18 0c-3-2-6-2-9 0-3-2-6-2-9 0Z"/><path d="M12 3c-3 3-3.500 6 0 9.500C15.500 9 15 6 12 3ZM3 12.500 12 22l9-9.500"/></symbol>
-  <symbol id="i-pull" viewBox="0 0 24 24"><circle cx="8" cy="4" r="1.400"/><path d="M8 5.500 9.500 21M21 13h-7.500M16.500 9.500 13 13l3.500 3.500"/></symbol>
-  <symbol id="i-ease" viewBox="0 0 24 24"><circle cx="5" cy="4" r="1.400"/><path d="M6 5.300 16.500 14M7 20h13M16.500 16.500 20 20l-3.500 3.500"/></symbol>
+  <symbol id="i-pull" viewBox="0 0 24 24"><g transform="matrix(-1 0 0 1 24 0)"><circle cx="8" cy="4" r="1.400"/><path d="M8 5.500 9.500 21M21 13h-7.500M16.500 9.500 13 13l3.500 3.500"/></g></symbol>
+  <symbol id="i-ease" viewBox="0 0 24 24"><g transform="matrix(-1 0 0 1 24 0)"><circle cx="5" cy="4" r="1.400"/><path d="M6 5.300 16.500 14M7 20h13M16.500 16.500 20 20l-3.500 3.500"/></g></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
   <symbol id="i-l" viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></symbol>
   <symbol id="i-r" viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></symbol>
@@ -218,9 +219,13 @@ dialog h2{margin:18px 0 6px;font:700 22px/1.1 "Barlow Condensed","Arial Narrow",
 </section>
 <div id="mapW" class="hud"><button id="mapB" aria-label="Haritayı büyüt" aria-expanded="false"><canvas id="map" width="256" height="256"></canvas></button><div id="air"></div></div>
 <div id="clock" class="hud card"><b id="time">1:00</b><span id="leg">Starta kalan</span></div>
+<button id="begin" class="hud" hidden>Startı başlat</button>
 <div id="msg" class="hud card" role="status"></div>
 <div id="speed" class="hud" role="status" aria-live="off" aria-label="Tekne hızı"><b id="kn">0,0</b> knot</div>
 <div id="act" class="hud">
+  <div id="sheet" role="group" aria-label="Iskota"><div id="trim" aria-hidden="true"><i></i><u></u></div>
+    <button id="ease" aria-label="Iskotayı boşla: basılı tut" title="Iskotayı boşla (S)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ease"/></svg></button>
+    <button id="pull" aria-label="Iskotayı al: basılı tut" title="Iskotayı al (W)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pull"/></svg></button></div>
   <button id="pen" aria-label="Ceza dönüşü yap" title="Ceza dönüşü (Z)" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pen"/></svg><b></b></button>
   <button id="kite" aria-label="Balon bas" title="Balon (B)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-kite"/></svg><u></u></button>
   <button id="vmg" aria-label="Best VMG" title="Best VMG (V)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-vmg"/></svg></button>
@@ -229,9 +234,6 @@ dialog h2{margin:18px 0 6px;font:700 22px/1.1 "Barlow Condensed","Arial Narrow",
 <div id="helm" class="hud">
   <button id="left" aria-label="İskeleye dön" title="İskeleye dön (←)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-l"/></svg></button>
   <button id="right" aria-label="Sancağa dön" title="Sancağa dön (→)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-r"/></svg></button>
-  <div id="sheet" role="group" aria-label="Iskota"><div id="trim" aria-hidden="true"><i></i><u></u></div>
-    <button id="pull" aria-label="Iskotayı al: basılı tut" title="Iskotayı al (W)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pull"/></svg></button>
-    <button id="ease" aria-label="Iskotayı boşla: basılı tut" title="Iskotayı boşla (S)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ease"/></svg></button></div>
 </div>
 <button id="gear" class="hud" aria-label="Menü" title="Menü (P)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-menu"/></svg></button>
 <button id="talk" class="hud" aria-label="Seslen" aria-expanded="false" title="Seslen (Y)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-talk"/></svg></button>
@@ -247,7 +249,7 @@ dialog h2{margin:18px 0 6px;font:700 22px/1.1 "Barlow Condensed","Arial Narrow",
 <dialog id="help" aria-labelledby="hH"><div class="in"><h1 id="hH">Nasıl oynanır</h1>
   <p>Geri sayım bitmeden hattı geçme: fodepar olursan hattın altına dönüp yeniden çıkman gerekir. Orsa şamandırasını iskelende bırakarak dön, sonra finişe in.</p>
   <p>Iskota düğmelerini basılı tut, yelken bıraktığın yerde kalır. Orsada al, rüzgar altına açtıkça boşla: çubuktaki beyaz çizgi yeşilin içindeyken en hızlısın. Fazla boşsa yelken yapraklar, fazla sıkıysa boğulur. Yavaşlamak için orsada tamamen boşla. Best VMG açıkken ıskota kendiliğinden ayarlanır; düğmeyi basılı tutarsan bırakana kadar sen ayarlarsın.</p>
-  <ul id="syms"><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tack"/></svg> Tramola</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gybe"/></svg> Kavança</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-vmg"/></svg> Best VMG</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-kite"/></svg> Balon bas / indir</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pull"/></svg><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ease"/></svg> Iskotayı al / boşla</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pen"/></svg> Ceza dönüşü yap</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-talk"/></svg> Seslen</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-l"/></svg><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-r"/></svg> Dümen</li></ul>
+  <ul id="syms"><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tack"/></svg> Tramola</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gybe"/></svg> Kavança</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-vmg"/></svg> Best VMG</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-kite"/></svg> Balon bas / indir</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ease"/></svg><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pull"/></svg> Iskotayı boşla / al</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pen"/></svg> Ceza dönüşü yap</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-talk"/></svg> Seslen</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-l"/></svg><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-r"/></svg> Dümen</li></ul>
   <ul id="keys"><li><kbd>←</kbd> <kbd>→</kbd> dümen</li><li><kbd>Boşluk</kbd> tramola / kavança</li><li><kbd>V</kbd> best VMG</li><li><kbd>B</kbd> balon bas / indir</li><li><kbd>W</kbd> <kbd>S</kbd> ıskotayı al / boşla</li><li><kbd>C</kbd> kamera, <kbd>M</kbd> ses</li><li><kbd>H</kbd> büyük harita</li><li><kbd>Z</kbd> ceza dönüşü</li><li><kbd>Y</kbd> seslen, <kbd>Q</kbd> önerileni söyle</li><li><kbd>1</kbd>–<kbd>6</kbd> Sancak, iç tekne…</li><li>Fareyle sürükle: etrafa bak</li><li>Tekerlek: yaklaş / uzaklaş</li></ul><div class="go"><p class="src">Yalıkavak haritası: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> katkıcıları. Yükseklik: Terrain Tiles (SRTM, EU-DEM / Copernicus).</p>
   <button class="main" id="helpX">Tamam</button></div></div></dialog>
 <dialog id="rules" aria-labelledby="rH"><div class="in"><h1 id="rH" tabindex="-1" autofocus style="outline:0">Yarış kuralları</h1><p>World Sailing Yelken Yarış Kuralları 2025–2028’in bu oyunda uygulanan bölümü, kendi numaralarıyla.</p>
@@ -285,6 +287,7 @@ dialog h2{margin:18px 0 6px;font:700 22px/1.1 "Barlow Condensed","Arial Narrow",
       <fieldset><legend>Parkur</legend><div class="opts" id="f-laps"></div></fieldset>
       <fieldset><legend>Start bayrağı</legend><div class="opts" id="f-flag"></div><p class="hint" id="flagO"></p></fieldset>
       <fieldset><legend>Yarış türü</legend><div class="opts" id="f-type"></div></fieldset>
+      <fieldset><legend>Botlar</legend><div class="opts" id="f-bots"></div><p class="hint" id="botsO"></p></fieldset>
       <fieldset id="g-team"><legend>Takımlar</legend><div class="opts" id="f-team"></div></fieldset>
       <label id="g-count" class="rng">Kaç kişi: <output id="countO"></output><input type="range" id="count" name="count" min="1" max="30"></label>
       <label class="rng">Rüzgar: <output id="windO"></output><input type="range" id="wind" name="wind" min="1" max="30"></label>

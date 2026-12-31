@@ -1,0 +1,16 @@
+# Render "Blueprint": oda sunucusunu bu ayarlarla kurar
+services:
+  - type: web
+    name: yelken-yarisi
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: node --version
+    startCommand: node serve.js --internet
+    healthCheckPath: /saglik
+    numInstances: 1
+    envVars:
+      - key: ODA          # aynı anda en çok oda; ücretli pakette artırılabilir
+        value: 3
+      - key: SAYFA        # oyun sayfasının adresi, kurarken sorulur (https://ad.github.io/yelken-yarisi/)
+        sync: false

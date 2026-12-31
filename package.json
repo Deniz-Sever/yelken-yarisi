@@ -1,0 +1,12 @@
+{
+  "name": "yelken-yarisi",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node serve.js --internet",
+    "test": "node server/test.js"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

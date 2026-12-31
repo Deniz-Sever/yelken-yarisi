@@ -93,7 +93,7 @@
         if (e.code === 4001) { shut = true; return on.fail('Bu tekne başka bir pencerede açıldı'); }
         if (!sim || ++tries > 12) { shut = true; return on.fail(sim ? 'Bağlantı kesildi' : far ? 'Oda sunucusu uyanıyor, bir dakika sonra yeniden dene' : 'Oda sunucusuna ulaşılamadı'); }
         if (tries === 1) on.lost();
-        setTimeout(() => { if (!shut) open(token ? { k: 'join', id: room, token } : { k: 'watch', id: room }); }, 1200);
+        setTimeout(() => { if (!shut) open({ ...(token ? { k: 'join', token } : { k: 'watch' }), id: room, pass: first.pass }); }, 1200);
       };
     }
     open(first);

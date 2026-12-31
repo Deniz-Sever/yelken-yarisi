@@ -8,6 +8,8 @@ const id = () => globalThis.crypto.randomUUID();
 const int = (v, a, b, d) => Number.isFinite(+v) ? clamp(Math.round(+v), a, b) : d;
 const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000, r4 = v => Math.round(v * 1e4) / 1e4;
 const nick = s => String(s == null ? '' : s).normalize('NFC').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14) || 'Yelkenci';
+// şifrede büyük/küçük harf ve baştaki, sondaki boşluk önemsiz; söylemesi ve telefonda yazması kolay olsun
+const word = s => typeof s === 'string' ? s.normalize('NFC').trim().toLocaleLowerCase('tr').slice(0, 20) : '';
 
 function clean(c) {
   c = c && typeof c === 'object' ? c : {};
@@ -27,7 +29,7 @@ class Room {
     this.watchers = new Set(); this.acc = 0; this.snap = 0; this.gust = 0; this.idle = 0; this.over = 0; this.dead = false;
   }
   get humans() { return this.sim.boats.filter(b => b.human).length; }
-  info() { const c = this.cfg; return { id: this.id, name: c.room, host: this.host, boat: c.boat, place: c.place, wind: c.wind, startMin: c.startMin, laps: c.laps, team: c.team, max: c.count, inn: this.humans, t: Math.round(this.sim.t * 10) / 10 }; }
+  info() { const c = this.cfg; return { id: this.id, name: c.room, host: this.host, boat: c.boat, place: c.place, wind: c.wind, startMin: c.startMin, laps: c.laps, team: c.team, max: c.count, lock: this.pass ? 1 : 0, inn: this.humans, t: Math.round(this.sim.t * 10) / 10 }; }
   *conns() { for (const s of this.seats) if (s && s.conn) yield s.conn; yield* this.watchers; }
   all(o) { const s = JSON.stringify(o); for (const c of this.conns()) c.send(s); }
   init(conn, seat, token) {
@@ -96,7 +98,16 @@ class Room {
 
 class Lobby {
   // max verilirse (internet) oda sayısı sınırlanır, bir adres aynı anda en çok 2 oda kurar
-  constructor(max) { this.rooms = new Map(); this.max = max || LIMIT.rooms; this.net = !!max; }
+  constructor(max) { this.rooms = new Map(); this.max = max || LIMIT.rooms; this.net = !!max; this.wrong = new Map(); }
+  // şifreli odaya giriş: yerine dönen oyuncuya sorulmaz; bir adres dakikada 8, bütün adresler bir odada 60 yanlış deneme yapabilir
+  barred(r, m, from) {
+    if (!r.pass || m.k === 'join' && m.token && r.seats.some(s => s && s.token === m.token)) return;
+    const now = Date.now(), W = this.wrong; if (W.size > 500) for (const [k, w] of W) if (w.end < now) W.delete(k);
+    const L = [['a' + from, 8], ['o' + r.id, 60]].map(([k, max]) => { let w = W.get(k); if (!w || w.end < now) W.set(k, w = { n: 0, end: now + 60000 }); return { w, max }; });
+    if (L.some(q => q.w.n >= q.max)) return 'Çok fazla yanlış şifre, bir dakika sonra dene';
+    if (word(m.pass) === r.pass) return;
+    if (word(m.pass)) for (const q of L) q.w.n++; return word(m.pass) ? 'Yanlış şifre' : 'Bu oda şifreli';
+  }
   list() { return [...this.rooms.values()].map(r => r.info()); }
   open(conn, from) {                                               // ilk mesaj: create | join | watch
     const wait = setTimeout(() => conn.close(), 10000);       // hiçbir şey istemeyen bağlantı beklemez
@@ -106,9 +117,9 @@ class Lobby {
       if (m.k === 'create') {
         if (this.net && [...this.rooms.values()].filter(q => q.from === from).length >= 2) err = 'Kurduğun iki yarış hâlâ açık, onlardan birine katıl';
         else if (this.rooms.size >= this.max) err = 'Şu an çok fazla oda var, biraz sonra dene';
-        else { r = new Room(clean(m.cfg), nick(m.name)); r.from = from; this.rooms.set(r.id, r); err = r.join(conn, m.name); }
+        else { r = new Room(clean(m.cfg), nick(m.name)); r.from = from; r.pass = word(m.pass); this.rooms.set(r.id, r); err = r.join(conn, m.name); }
       } else if (m.k === 'join' || m.k === 'watch') {
-        r = this.rooms.get(String(m.id)); err = !r ? 'Bu yarış bitti veya kapandı' : m.k === 'join' ? r.join(conn, m.name, m.token) : r.watch(conn);
+        r = this.rooms.get(String(m.id)); err = !r ? 'Bu yarış bitti veya kapandı' : this.barred(r, m, from) || (m.k === 'join' ? r.join(conn, m.name, m.token) : r.watch(conn));
       } else err = 'Geçersiz istek';
       if (err) { conn.send({ k: 'err', m: err }); conn.close(); }
     };

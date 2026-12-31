@@ -44,6 +44,7 @@
         a.textContent = r.name; b.textContent = `${r.host} kurdu · ${BOATS[r.boat].name} · ${PLACE[r.place][0]} · ${r.wind} knot · ${kind(r)}`;
         n[0].textContent = r.inn + '/' + r.max; n[1].textContent = 'yelkenci'; n[3].textContent = tab === 'join' ? 'starta' : 'yarışta';
         k.textContent = s[0]; k.disabled = !!s[1]; k.setAttribute('aria-label', s[0] + ': ' + r.name); k.onclick = () => enter(r);
+        if (r.lock) { a.insertAdjacentHTML('beforeend', '<svg class="lk" viewBox="0 0 24 24" role="img" aria-label="Şifreli"><use href="#i-lock"/></svg>'); k.setAttribute('aria-label', s[0] + ': ' + r.name + ', şifreli'); }
         li._r = r; ul.append(li);
       }
     }
@@ -59,8 +60,14 @@
     $('who').hidden = false; const l = o && o.lan && o.lan.join(' veya '); $('lan').hidden = !l; if (l) $('lanA').textContent = l; if (Date.now() > noteT) $('note').textContent = o ? 'Odalar gerçek. Boş yerlerdeki tekneleri bilgisayar sürer; biri katılınca birini devralır.' : FAR ? 'Oda sunucusu uyanıyor, bir dakika kadar sürebilir.' : 'Oda sunucusuna ulaşılamıyor, yeniden deneniyor.';
     if (G.inMenu && screen === 'races') list(); return true;
   }
+  // şifreli oda: doğru girilen şifre pencere açık kaldıkça hatırlanır
+  const known = new Map(); let asked = null;
+  function ask(r, err) { asked = { r, k: tab }; $('askT').textContent = r.name; $('askE').textContent = err || ''; $('askP').value = known.get(r.id) || $('pass').value; if (!$('ask').open) $('ask').showModal(); $('askP').select(); }
+  $('askF').addEventListener('submit', e => { e.preventDefault(); const p = $('askP').value.trim(); if (!p) { $('askE').textContent = 'Şifreyi yaz'; return $('askP').focus(); } const { r, k } = asked; known.set(r.id, p); $('ask').close(); G.online({ k, id: r.id, name: nick(), pass: p }); });
+  $('askX').onclick = () => $('ask').close();
   function enter(r) {
-    if (online) return G.online({ k: tab, id: r.id, name: nick() });
+    if (online && r.lock && !known.has(r.id)) return ask(r);
+    if (online) { asked = r.lock ? { r, k: tab } : null; return G.online({ k: tab, id: r.id, name: nick(), pass: known.get(r.id) }); }
     const t = left(r), c = { boat: r.boat, place: r.place, wind: r.wind, startMin: r.startMin, laps: r.laps, team: r.team, room: r.name };
     if (tab === 'watch') G.start({ ...c, count: r.max, watch: true, skip: Math.min(210, -t) });
     else { if (t < 5) return; G.start({ ...c, count: r.inn + 1, startIn: t }); }
@@ -91,10 +98,11 @@
   }
   let pre;
   $('make').addEventListener('input', e => {
+    if (e.target.id === 'pass') return;          // şifre cihaza kaydedilmez
     const k = e.target.name, v = e.target.value; S[k] = k === 'boat' || k === 'place' || k === 'type' || k === 'flag' ? v : +v; sync();
     if (k === 'boat' || k === 'place') { clearTimeout(pre); pre = setTimeout(() => G.inMenu && G.demo({ boat: S.boat, place: S.place }), 200); }
   });
-  $('make').addEventListener('submit', e => { e.preventDefault(); clearTimeout(pre); const t = S.type === 'takim', c = { boat: S.boat, place: S.place, wind: S.wind, startMin: S.startMin, laps: S.laps, flag: S.flag, count: t ? S.team * 2 : S.count, team: t ? S.team : 0 }; online ? G.online({ k: 'create', cfg: c, name: nick() }) : G.start(c); });
+  $('make').addEventListener('submit', e => { e.preventDefault(); clearTimeout(pre); const t = S.type === 'takim', c = { boat: S.boat, place: S.place, wind: S.wind, startMin: S.startMin, laps: S.laps, flag: S.flag, count: t ? S.team * 2 : S.count, team: t ? S.team : 0 }; online ? G.online({ k: 'create', cfg: c, name: nick(), pass: $('pass').value.trim() }) : G.start(c); });
   sync();
 
   // ---- ekranlar ----
@@ -102,6 +110,7 @@
     screen = s; $('menu').dataset.s = s;
     for (const id of ['home', 'races', 'create']) $(id).hidden = id !== s;
     G.shift(s === 'home' ? innerWidth * .4 : $(s).offsetWidth);
+    if (s === 'create') $('g-pass').hidden = !online;
     if (s === 'races') { shown = ''; list(); }
     $(s).scrollTop = 0; $(s).querySelector('h1').focus({ preventScroll: true });
   }
@@ -119,7 +128,7 @@
   $('nick').addEventListener('input', () => { try { sessionStorage.setItem('yelken-ad', $('nick').value); localStorage.setItem('yelken-ad', $('nick').value); } catch (e) { } });
   const again = () => setInterval(() => { if (G.inMenu && screen === 'races') poll(); }, FAR ? 3000 : 1000);
   if (FAR) { poll(); again(); } else poll().then(ok => { if (ok) again(); });
-  G.onNote = m => { noteT = Date.now() + 6000; $('note').textContent = m; };
+  G.onNote = m => { if (asked && /şifre/.test(m)) { const { r } = asked; known.delete(r.id); return ask(r, m); } noteT = Date.now() + 6000; $('note').textContent = m; };
   G.onMenu = s => { show(s || 'home'); if (online) poll(); };
   G.demoCfg = () => ({ boat: S.boat, place: S.place });
 }
